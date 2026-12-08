@@ -5,6 +5,7 @@ on:
       - 'firmware-bluetooth/**'
       - '.github/workflows/build-nrf.yml'
   workflow_call:
+  workflow_dispatch:
 defaults:
   run:
     shell: bash --noprofile --norc -x -e -o pipefail {0}
@@ -16,56 +17,14 @@ jobs:
       - name: Build
         run: |
           docker run -v $PWD:/workdir/project -w /workdir/project/firmware-bluetooth ghcr.io/zephyrproject-rtos/ci:v0.29.2 ./build.sh
-      - name: Verify and package PCA10059 firmware
-        working-directory: firmware-bluetooth
-        run: |
-          image=artifacts/remapper_nrf52840dongle
-          zephyr=build/nrf52840dongle/firmware-bluetooth/zephyr
-          grep -xi 'CONFIG_FLASH_LOAD_OFFSET=0x1000' "$zephyr/.config"
-          grep -xi 'CONFIG_FLASH_LOAD_SIZE=0xdb000' "$zephyr/.config"
-          grep -x 'CONFIG_SETTINGS_NVS=y' "$zephyr/.config"
-          grep -F 'zephyr,settings-partition = &storage_partition;' "$zephyr/zephyr.dts"
-          grep -A3 -E 'storage_partition: partition@dc000[[:space:]]*\{' "$zephyr/zephyr.dts" \
-            | grep -E 'reg = <[[:space:]]*0xdc000[[:space:]]+0x4000[[:space:]]*>'
-          python3 -m pip install --target "$RUNNER_TEMP/intelhex" intelhex==2.3.0
-          PYTHONPATH="$RUNNER_TEMP/intelhex" python3 - "$image.hex" <<'PY'
-          import sys
-          from intelhex import IntelHex
-
-          image = IntelHex(sys.argv[1])
-          start, end = image.minaddr(), image.maxaddr()
-          print(f"Application HEX range (inclusive): {start:#x}–{end:#x}")
-          if start != 0x1000 or end >= 0xDC000:
-              sys.exit("PCA10059 image overlaps a reserved flash region or has the wrong entry address")
-          PY
-          curl --fail --silent --show-error --location \
-            https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil \
-            --output "$RUNNER_TEMP/nrfutil"
-          chmod +x "$RUNNER_TEMP/nrfutil"
-          export PATH="$RUNNER_TEMP:$PATH"
-          nrfutil install nrf5sdk-tools
-          mkdir -p "$RUNNER_TEMP/dongle"
-          cp "$image.hex" "$RUNNER_TEMP/dongle/"
-          package="$RUNNER_TEMP/dongle/${image##*/}.zip"
-          nrfutil nrf5sdk-tools pkg generate --hw-version 52 --sd-req 0x00 \
-            --application-version 1 --application "$image.hex" "$package"
-          nrfutil nrf5sdk-tools pkg display "$package"
-          python3 - "$package" <<'PY'
-          import json
-          import sys
-          from zipfile import ZipFile
-
-          with ZipFile(sys.argv[1]) as archive:
-              manifest = json.loads(archive.read("manifest.json"))["manifest"]
-              if set(manifest) != {"application"}:
-                  sys.exit("PCA10059 DFU package must contain only an application")
-          PY
       - uses: actions/upload-artifact@v7
         with:
           name: artifact-nrf
           path: |
             firmware-bluetooth/artifacts/*
             !firmware-bluetooth/artifacts/remapper_nrf52840dongle.*
+      - name: Verify and package PCA10059 firmware
+        run: firmware-bluetooth/package-dongle.sh
       - uses: actions/upload-artifact@v7
         with:
           name: artifact-nrf52840dongle
