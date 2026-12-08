@@ -27,23 +27,25 @@ curl -fL https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/execu
   -o "$HOME/.local/bin/nrfutil"
 chmod +x "$HOME/.local/bin/nrfutil"
 export PATH="$HOME/.local/bin:$PATH"
-nrfutil install nrf5sdk-tools
 ```
 
-DFU モードで `ls /dev/cu.usbmodem*` を実行し、RESET 後に現れたポート名を確認します。展開したファイルのあるディレクトリに移り、次の例のポート名を実機のものに置き換えて実行します。 [Nordic の USB シリアル DFU 手順](https://docs.nordicsemi.com/r/bundle/nrfutil/page/nrfutil-nrf5sdk-tools/guides/dfu_performing.html/dfu-over-a-serial-usb-connection)
+DFU モードで `ls /dev/cu.usbmodem*` を実行すると、RESET 後に現れたシリアルポートを確認できます。展開したファイルのあるディレクトリに移動してから、次のいずれかの方法で書き込みます。
 
-```sh
-nrfutil nrf5sdk-tools dfu usb-serial \
-  --package remapper_nrf52840dongle.zip \
-  --port /dev/cu.usbmodem123456781 --baud-rate 115200
-```
-
-Nordic の現行 `device` コマンドでも同じ ZIP を指定できます。利用環境に応じて [Nordic の前提条件](https://docs.nordicsemi.com/r/bundle/nrfutil/page/guides/installing.html/prerequisites) を確認し、一覧に表示されたシリアル番号を指定します。 [Nordic Secure DFU の手順](https://docs.nordicsemi.com/r/bundle/nrfutil/page/nrfutil-device/nrfutil-device-program.html/programming-over-nordic-secure-dfu)
+Nordic の現行 `device` コマンドでは、一覧に表示されたシリアル番号を指定します。macOS の前提ソフトウェアは Nordic の案内を参照してください。 [インストールの前提条件](https://docs.nordicsemi.com/r/bundle/nrfutil/page/guides/installing.html/prerequisites) [Nordic Secure DFU の手順](https://docs.nordicsemi.com/r/bundle/nrfutil/page/nrfutil-device/nrfutil-device-program.html/programming-over-nordic-secure-dfu)
 
 ```sh
 nrfutil install device
 nrfutil device list --traits nordicDfu
 nrfutil device program --firmware remapper_nrf52840dongle.zip --serial-number '実機のシリアル番号'
+```
+
+USB シリアルポートを直接指定する方法もあります。Apple Silicon では `nrf5sdk-tools` 1.1.0 の内部実行ファイルに Rosetta が必要です。次の例のポート名を実機のものに置き換えます。 [Nordic の USB シリアル DFU 手順](https://docs.nordicsemi.com/r/bundle/nrfutil/page/nrfutil-nrf5sdk-tools/guides/dfu_performing.html/dfu-over-a-serial-usb-connection)
+
+```sh
+nrfutil install nrf5sdk-tools
+nrfutil nrf5sdk-tools dfu usb-serial \
+  --package remapper_nrf52840dongle.zip \
+  --port /dev/cu.usbmodem123456781 --baud-rate 115200
 ```
 
 ### Programmer で HEX を書き込む

@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'firmware-bluetooth/**'
+      - '.github/workflows/build-nrf.yml'
   workflow_call:
 defaults:
   run:
@@ -24,7 +25,8 @@ jobs:
           grep -xi 'CONFIG_FLASH_LOAD_SIZE=0xdb000' "$zephyr/.config"
           grep -x 'CONFIG_SETTINGS_NVS=y' "$zephyr/.config"
           grep -F 'zephyr,settings-partition = &storage_partition;' "$zephyr/zephyr.dts"
-          grep -E 'partition@dc000|reg = <0xdc000 0x4000>' "$zephyr/zephyr.dts"
+          grep -A3 -E 'storage_partition: partition@dc000[[:space:]]*\{' "$zephyr/zephyr.dts" \
+            | grep -E 'reg = <[[:space:]]*0xdc000[[:space:]]+0x4000[[:space:]]*>'
           python3 -m pip install --target "$RUNNER_TEMP/intelhex" intelhex==2.3.0
           PYTHONPATH="$RUNNER_TEMP/intelhex" python3 - "$image.hex" <<'PY'
           import sys
